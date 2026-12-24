@@ -170,3 +170,69 @@ def test_simulator_covers_every_second_once_despite_timer_drift():
         seconds += sorted({int(p.timestamp.timestamp() - start.timestamp()) for p in packets})
     assert seconds == [0, 1, 2, 3, 4]
     assert simulator.advance_to(start + timedelta(hours=1))[0].timestamp >= start + timedelta(hours=1)
+
+
+def feed(events: dict[int, list[PacketMetadata]], seconds: int) -> list[str]:
+    """Play packets at the given seconds and return the alert summaries."""
+    engine = RuleEngine(Settings(_env_file=None))
+    return [
+        d.summary for i in range(seconds) for d in engine.process(T0 + timedelta(seconds=i), events.get(i, []))
+    ]
+
+
+def icmp(src: str, dst: str, kind: int) -> PacketMetadata:
+    return PacketMetadata(timestamp=T0, src_ip=src, dst_ip=dst, protocol="ICMP", packet_size=60, icmp_type=kind)
+
+
+def test_many_accepted_connections_are_not_a_port_scan() -> None:
+    """An FTP server opens a new connection to a new port for every file."""
+    events = {
+        i: [p for n in range(5) for p in (
+            tcp(0, "10.0.0.1", 20, "10.0.0.2", 5000 + 5 * i + n, "S"),
+            tcp(1, "10.0.0.2", 5000 + 5 * i + n, "10.0.0.1", 20, "SA"),
+        )] for i in range(20)
+    }
+    assert feed(events, 20) == []
+
+
+def test_slow_port_scan_is_found_once() -> None:
+    events = {i * 15: [tcp(0, "10.0.0.1", 40000, "10.0.0.2", 100 + i, "S")] for i in range(20)}
+    assert feed(events, 400) == ["Slow port scan: 10.0.0.1 probed 8 ports on 10.0.0.2"]
+
+
+@pytest.mark.parametrize("flags", ["F", "", "FPU"])
+def test_stealth_scan_needs_few_ports(flags: str) -> None:
+    events = {i * 60: [tcp(0, "10.0.0.1", 40000, "10.0.0.2", 100 + i, flags)] for i in range(4)}
+    assert feed(events, 240) == ["Stealth port scan: 10.0.0.1 probed 3 ports on 10.0.0.2"]
+
+
+def test_udp_scan_is_found_through_unreachable_answers() -> None:
+    def probe(port: int, src_port: int) -> list[PacketMetadata]:
+        udp = PacketMetadata(timestamp=T0, src_ip="10.0.0.1", src_port=src_port, dst_ip="10.0.0.2", dst_port=port,
+                             protocol="UDP", packet_size=60)
+        return [udp, icmp("10.0.0.2", "10.0.0.1", 3)]
+
+    assert len(feed({i: probe(100 + i, 40000) for i in range(12)}, 12)) == 1
+    # A server answering too late gets the same "unreachable", but it is not scanning
+    assert feed({i: probe(50000 + i, 443) for i in range(30)}, 30) == []
+
+
+def test_slow_ping_sweep() -> None:
+    events = {i * 10: [icmp("10.0.0.1", f"10.0.0.{i + 2}", 8)] for i in range(12)}
+    assert feed(events, 130) == ["Slow host sweep: 10.0.0.1 pinged 10 hosts"]
+
+
+def test_only_unrequested_ping_replies_are_a_flood() -> None:
+    replies = [icmp(f"10.0.1.{n}", "10.0.0.2", 0) for n in range(60)]
+    requests = [icmp("10.0.0.2", f"10.0.1.{n}", 8) for n in range(10)] * 6
+    assert len(feed({0: replies, 5: replies}, 10)) == 1
+    assert not [s for s in feed({0: requests + replies}, 10) if "reply" in s]
+
+
+def test_flood_with_invented_senders_does_not_fill_the_memory() -> None:
+    from app.anomaly import rules
+
+    counter = rules._SlowCounter()
+    for n in range(rules.MAX_TRACKED + 100):
+        counter.add(n, 1, T0)
+    assert len(counter._seen) == rules.MAX_TRACKED
