@@ -95,7 +95,8 @@ Follow one packet. You are visiting a website, and your computer sends a SYN to 
 3. **`services/monitor.py`**: once per second, takes everything from the queue. This is the heart of the program.
 4. **`analytics/live.py`**: adds the packet to the current second. `analytics/handshakes.py` remembers the SYN and waits for
    the SYN-ACK.
-5. **`anomaly/rules.py`**: when the second is complete, updates a sliding 10-second window and checks seven rules.
+5. **`anomaly/rules.py`**: when the second is complete, updates a sliding 10-second window (5 minutes for slow scans) and checks
+   seven rules.
 6. **`anomaly/ml.py`**: if a model is trained, turns the second into nine numbers and scores them.
 7. **`capture/pipeline.py`**: every 10 seconds, writes totals to PostgreSQL. Individual packets are not stored.
 8. **`services/broadcast.py`**: sends the new snapshot to every open dashboard over a WebSocket.
@@ -105,13 +106,16 @@ Follow one packet. You are visiting a website, and your computer sends a SYN to 
 
 | Rule | Fires when, within 10 seconds | Why it works |
 |---|---|---|
-| Port scan | One host sends SYN to 15 or more ports of one target | Normal programs use one or two |
+| Port scan | One host tries 15 or more ports of one target and is not let in | Normal programs use one or two |
 | Host sweep | One host contacts 20 or more machines the same way | Looking for devices |
 | SYN flood | 200 or more SYNs to one service with few follow-up packets | Handshakes never finish |
-| ICMP flood | 200 or more pings to one host | Normal is about 10 |
+| ICMP flood | 200 or more pings to one host, or 50 ping replies it never asked for | Normal is about 10 and 0 |
 | DNS burst | 100 or more DNS questions from one host | Malware or data smuggling |
 | Traffic spike | Far above the learned average for 3 seconds in a row | Congestion or data theft |
 | ARP spoofing | An IP address suddenly has a different MAC address | Impersonation |
+
+Careful attackers go slowly, so scans are also counted over 5 minutes: 8 closed ports or 10 pinged hosts are then enough.
+Three ports are enough if the packets lack the ACK flag that every normal packet after the first one carries.
 
 ### The machine learning model
 
@@ -196,8 +200,19 @@ Alerts can also be marked as false alarms, and each repeated alert is silenced w
 
 **How good is the detection?**
 All six simulated attacks were found with three random seeds, and 30 simulated minutes of normal traffic raised no rule
-alerts. Real loopback traffic triggered the port scan, DNS and spike rules. Be honest here: this is a controlled test, not a
-benchmark. A next step would be a public dataset such as CICIDS2017.
+alerts. I then tested on the 1999 DARPA dataset, which contains real packets and labelled attacks. The first result was poor: the
+port scan rule reported FTP servers, because they open a new connection to a new port for every file. Those connections were
+all accepted, while a scanner is mostly refused. So the rule now counts only ports that refused or did not answer, and scans are
+also counted over five minutes. On two days I had not looked at before, false alarms fell from 39 to 0 and the rules found 6
+attacks instead of 2, including both port scans and both SYN floods.
+
+Be honest about the limits: 32 of the 38 visible attacks were not found by the rules. Most are break-ins that show only in packet
+contents. The model was little better than chance, and the data is from 1999. A next step would be a modern dataset such as
+CICIDS2017.
+
+**Why test on days you had not looked at?**
+If I tune a rule on some data and then test on the same data, it looks better than it is. Unseen data shows whether the
+improvement is real.
 
 **Tell me about a hard bug.**
 Two real ones from this project:
@@ -208,7 +223,7 @@ Two real ones from this project:
 
 ## 7. Showing the project
 
-A three-minute demo:
+[demo.webm](demo.webm) is a 95-second recording for applications or as a backup. A three-minute live demo:
 
 1. Overview during live capture: "This is my own traffic, right now." (30 s)
 2. Traffic page: open a site, point at the DNS question and the handshake. (40 s)

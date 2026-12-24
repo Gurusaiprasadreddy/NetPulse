@@ -1,9 +1,13 @@
 # NetPulse – Intelligent Network Traffic Monitoring & Anomaly Detection System
 
+[![Tests](https://github.com/Gurusaiprasadreddy/NetPulse/actions/workflows/tests.yml/badge.svg)](https://github.com/Gurusaiprasadreddy/NetPulse/actions/workflows/tests.yml)
+
 NetPulse captures live network traffic, explains what is happening on the network, and raises alerts for unusual
 patterns such as port scans, floods and traffic spikes.
 
 ![Overview page](docs/images/overview.png)
+
+**[Watch the 95-second demo](docs/demo.webm)** (simulated traffic, no sound)
 
 New to networking? Start with [docs/GUIDE.md](docs/GUIDE.md). It explains every concept, gives a week-by-week learning
 plan and prepares you for interview questions.
@@ -15,15 +19,16 @@ plan and prepares you for interview questions.
 | Live packet capture | Captures from Wi-Fi, Ethernet or loopback with Scapy and Npcap, with optional filters |
 | Protocol analysis | Recognises TCP, UDP, DNS, ICMP, ARP, HTTP, HTTPS, QUIC and more. Tracks TCP handshakes |
 | Traffic analytics | Throughput, protocol mix, conversations and a live network map |
-| Host monitoring | Every IP address seen: where it is, what it uses, who it talks to and which alerts it caused |
+| Host monitoring | Every IP address seen: its country and owner, what it uses, who it talks to and which alerts it caused |
 | Anomaly detection | Seven rules plus a machine learning model that learns your normal traffic |
 | Network health | Latency, jitter, packet loss, uptime and traceroute |
-| Alerts | Pop-ups in the dashboard and optional desktop notifications, each with a plain-language explanation |
+| Alerts | Pop-ups in the dashboard, optional desktop notifications, email and Telegram. Each has a plain-language explanation |
 | System status | Shows whether each module is working, ready, off or has a problem |
-| History | Every session is stored in PostgreSQL. Imports Wireshark and tcpdump files, exports CSV |
+| History | Every session is stored in PostgreSQL. Imports Wireshark and tcpdump files, exports CSV and a PDF report |
+| Login | Optional password for the dashboard and the API |
 
 **Privacy:** only packet headers are analysed. Packet contents are never stored or shown. DNS names appear in the live
-view but are not saved.
+view but are not saved. Countries and owners are looked up in a downloaded list, so no address is sent to a website.
 
 ## Start (Windows)
 
@@ -77,6 +82,39 @@ Choose **Loopback (this computer only)**, press **Start capture**, wait 30 secon
 
 It sends harmless traffic to your own computer. Expect a port scan, a DNS burst and a traffic spike alert.
 
+## How well does it detect real attacks?
+
+Measured with the labelled [1999 DARPA evaluation data](https://www.ll.mit.edu/r-d/datasets/1999-darpa-intrusion-detection-evaluation-dataset),
+using the default limits. The first test exposed two mistakes: FTP downloads were reported as port scans, and slow scans were
+missed. The rules were improved with four days of traffic and then checked on two days that had not been looked at.
+
+| Two unseen days (44 hours, 38 visible attacks) | Before | After |
+|---|---|---|
+| Attacks found by the rules | 2 | 6 |
+| Port scans found | 0 of 2 | 2 of 2 |
+| SYN floods (neptune) found | 1 of 2 | 2 of 2 |
+| False alarms | 39 | 0 |
+
+The rules find scans and floods, not break-ins. Most of the other attacks (password guessing, program exploits) are hidden in
+packet contents, which NetPulse does not read. On the four tuning days, the rules found 7 of 68 attacks with 5 false alarms.
+
+The machine learning model is only a weak hint here: 46 of its 82 alerts on the unseen days fell into an attack, and 31 would
+have by chance. The data is old, so results on a modern network will differ. Repeat the test with
+`python backend/tools/evaluate_dataset.py --help`.
+
+## Optional settings
+
+Edit `.env`, then restart NetPulse. **System** in the dashboard shows whether each one works.
+
+| To get | Set |
+|---|---|
+| A login page | `APP_PASSWORD` |
+| Alerts by email | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO`. Gmail needs an "app password" |
+| Alerts on Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| More or fewer alerts | The `RULE_...` limits |
+
+`.env.example` explains every setting. Press **Send test message** in **System** to check email and Telegram.
+
 ## Architecture
 
 ```mermaid
@@ -108,7 +146,7 @@ flowchart LR
 | `backend/app/health` | Ping, traceroute, TCP and DNS probes |
 | `backend/app/services` | Session control, alerts, health loop, live broadcast |
 | `backend/app/api` | REST and WebSocket endpoints. Interactive docs at <http://127.0.0.1:8000/docs> |
-| `backend/tools` | Safe test-traffic generator |
+| `backend/tools` | Safe test-traffic generator, IP owner list download, evaluation on real attacks |
 | `frontend/src` | React dashboard (Chart.js and D3) |
 
 ## Tests
@@ -116,10 +154,14 @@ flowchart LR
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest
+
+cd ..\frontend
+npm test            # needs Node.js 22+
 ```
 
 Tests use a separate `netpulse_test` database and never touch your captures. They include real loopback capture, so they
-need Npcap.
+need Npcap. GitHub runs all tests on Linux after every push, builds the Docker images and checks that the demo attack is
+detected in them.
 
 ## Known limits
 
@@ -127,4 +169,9 @@ need Npcap.
 - On the development laptop it captured about 14,000 packets per second without loss. Beyond its limit, packets are
   skipped and the dashboard shows how many.
 - Alerts are hints. Rules can be tuned in `.env`.
-- The API has no login. It accepts connections from this computer only, so do not expose it to a network.
+- NetPulse accepts connections from this computer only. Before you open it to others, set `APP_PASSWORD` and put it behind
+  HTTPS, because the password would otherwise travel unencrypted.
+
+## Licence
+
+[MIT](LICENSE). IP owner data comes from [iptoasn.com](https://iptoasn.com) (public domain).
