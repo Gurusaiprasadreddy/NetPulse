@@ -204,7 +204,7 @@ alerts. I then tested on the 1999 DARPA dataset, which contains real packets and
 port scan rule reported FTP servers, because they open a new connection to a new port for every file. Those connections were
 all accepted, while a scanner is mostly refused. So the rule now counts only ports that refused or did not answer, and scans are
 also counted over five minutes. On two days I had not looked at before, false alarms fell from 39 to 0 and the rules found 6
-attacks instead of 2, including both port scans and both SYN floods.
+attacks instead of 2, including both port scans and both SYN floods (reported as port scans, because they hit many ports).
 
 Be honest about the limits: 32 of the 38 visible attacks were not found by the rules. Most are break-ins that show only in packet
 contents. The model was little better than chance, and the data is from 1999. A next step would be a modern dataset such as

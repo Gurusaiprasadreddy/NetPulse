@@ -95,6 +95,8 @@ missed. The rules were improved with four days of traffic and then checked on tw
 | SYN floods (neptune) found | 1 of 2 | 2 of 2 |
 | False alarms | 39 | 0 |
 
+The SYN floods were reported as port scans, because this attack hits many ports at once.
+
 The rules find scans and floods, not break-ins. Most of the other attacks (password guessing, program exploits) are hidden in
 packet contents, which NetPulse does not read. On the four tuning days, the rules found 7 of 68 attacks with 5 false alarms.
 
