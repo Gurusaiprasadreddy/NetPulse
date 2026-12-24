@@ -12,6 +12,19 @@ export const formatBytes = (bytes: number) => scale(bytes, ['B', 'KB', 'MB', 'GB
 export const formatCount = (n: number) =>
   n < 10000 ? n.toLocaleString() : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 export const formatMs = (ms: number | null) => (ms === null ? '–' : `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`)
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' })
+
+/** "Google, United States" from an owner such as "GOOGLE - Google LLC" and a country code. */
+export function formatOwner(owner: string | null, country: string | null): string {
+  let place: string | undefined
+  try {
+    place = country ? countryNames.of(country) : undefined
+  } catch {
+    place = country ?? undefined
+  }
+  return [owner?.split(' - ').pop(), place].filter(Boolean).join(', ')
+}
+
 export const formatTime = (value: string | number) =>
   new Date(typeof value === 'number' ? value * 1000 : value).toLocaleTimeString([], { hour12: false })
 export const formatDateTime = (iso: string) =>

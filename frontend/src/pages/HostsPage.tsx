@@ -8,7 +8,7 @@ import { useLive } from '../hooks/live'
 import { useAsync } from '../hooks/useAsync'
 import { api } from '../services/api'
 import type { HostScope } from '../types/api'
-import { formatBytes, formatCount, formatTime } from '../utils/format'
+import { formatBytes, formatCount, formatOwner, formatTime } from '../utils/format'
 
 /** Reload every few seconds while a capture runs. */
 function useRefresh(reload: () => Promise<void>) {
@@ -32,7 +32,7 @@ function HostView({ ip }: { ip: string }) {
       <div>
         <a href="#/hosts" className="link inline-flex items-center gap-1 text-sm"><ArrowLeft className="h-4 w-4" aria-hidden /> All hosts</a>
         <h2 className="mt-1 break-all font-mono text-lg font-semibold">{ip}</h2>
-        {host && <p className="text-sm text-muted">{SCOPE_LABELS[host.scope]}, seen from {formatTime(host.first_seen)} to {formatTime(host.last_seen)}</p>}
+        {host && <p className="text-sm text-muted">{formatOwner(host.owner, host.country) || SCOPE_LABELS[host.scope]}, seen from {formatTime(host.first_seen)} to {formatTime(host.last_seen)}</p>}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {host && (
@@ -81,15 +81,16 @@ function HostList() {
   useRefresh(reload)
   const [search, setSearch] = useState('')
   const [scope, setScope] = useState<HostScope | ''>('')
+  const owners = data?.owners_available
   const term = search.trim().toLowerCase()
   const hosts = (data?.hosts ?? []).filter(
-    (h) => (!scope || h.scope === scope) && (!term || `${h.ip} ${h.apps.join(' ')}`.toLowerCase().includes(term)),
+    (h) => (!scope || h.scope === scope) && (!term || `${h.ip} ${h.apps.join(' ')} ${formatOwner(h.owner, h.country)}`.toLowerCase().includes(term)),
   )
   return (
     <>
       <Intro>Every IP address seen in the current or most recent capture. Open one to see who it talks to.</Intro>
       <div className="flex flex-wrap items-center gap-2">
-        <input className="field w-64 max-w-full" placeholder="Search address or application" aria-label="Search hosts" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="field w-72 max-w-full" placeholder="Search address, owner or application" aria-label="Search hosts" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="field" aria-label="Location" value={scope} onChange={(e) => setScope(e.target.value as HostScope | '')}>
           <option value="">Any location</option>
           {Object.entries(SCOPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -105,12 +106,13 @@ function HostList() {
         {hosts.length ? (
           <div className="overflow-x-auto">
             <table className="data-table">
-              <thead><tr><th>Address</th><th>Location</th><th>Applications</th><th className="num">Sent</th><th className="num">Received</th><th className="num">Packets</th><th className="num">Last seen</th></tr></thead>
+              <thead><tr><th>Address</th><th>Location</th>{owners && <th>Owner</th>}<th>Applications</th><th className="num">Sent</th><th className="num">Received</th><th className="num">Packets</th><th className="num">Last seen</th></tr></thead>
               <tbody>
                 {hosts.map((h) => (
                   <tr key={h.ip}>
                     <td className="addr"><a className="link" href={`#/hosts/${encodeURIComponent(h.ip)}`}>{h.ip}</a></td>
                     <td>{SCOPE_LABELS[h.scope]}</td>
+                    {owners && <td className="max-w-[280px] truncate" title={h.owner ?? undefined}>{formatOwner(h.owner, h.country) || '–'}</td>}
                     <td className="max-w-[260px] truncate text-muted">{h.apps.join(', ') || '–'}</td>
                     <td className="num">{formatBytes(h.sent)}</td>
                     <td className="num">{formatBytes(h.received)}</td>

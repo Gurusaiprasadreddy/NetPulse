@@ -179,6 +179,8 @@ export type HostScope = 'this_computer' | 'local_network' | 'internet' | 'group'
 export interface Host {
   ip: string
   scope: HostScope
+  country: string | null
+  owner: string | null
   packets: number
   sent: number
   received: number

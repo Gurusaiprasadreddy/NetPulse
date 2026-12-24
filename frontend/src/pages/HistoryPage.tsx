@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Download, FileText, Trash2, Upload } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { ProtocolMix, RankedBars } from '../components/charts/bars'
 import { TimeChart } from '../components/charts/TimeChart'
@@ -36,7 +36,10 @@ function SessionView({ id }: { id: string }) {
           </h2>
           <p className="text-sm text-muted">{MODES[session.mode]}, {formatDateTime(session.started_at)}</p>
         </div>
-        <a className="btn" href={api.exportUrl(id)} download><Download className="h-4 w-4" aria-hidden /> Export CSV</a>
+        <div className="flex gap-2">
+          <a className="btn" href={api.exportUrl(id)} download><Download className="h-4 w-4" aria-hidden /> CSV</a>
+          <a className="btn btn-primary" href={api.reportUrl(id)} download><FileText className="h-4 w-4" aria-hidden /> PDF report</a>
+        </div>
       </div>
       {session.error_message && <ErrorNote>{session.error_message}</ErrorNote>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -1,9 +1,10 @@
 import {
-  Activity, Bell, BookOpen, HeartPulse, History, LayoutDashboard, ListTree, Menu, Moon, Play, ServerCog, Share2, ShieldCheck,
+  Activity, Bell, BookOpen, HeartPulse, History, LayoutDashboard, ListTree, LogOut, Menu, Moon, Play, ServerCog, Share2, ShieldCheck,
   Square, Sun, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DemoBadge, ErrorNote, SeverityLabel } from './components/common/ui'
+import { AuthGate, useAuth } from './components/layout/AuthGate'
 import { CaptureDialog } from './components/layout/CaptureDialog'
 import { CaptureProvider, useCapture } from './hooks/capture'
 import { LiveProvider, useLive } from './hooks/live'
@@ -134,6 +135,7 @@ function TopBar({ title, onMenu }: { title: string; onMenu: () => void }) {
   const { status, snapshot, connected } = useLive()
   const { openDialog, stop, demo, busy } = useCapture()
   const { name, toggle } = useTheme()
+  const { required, logout } = useAuth()
   const running = status?.running
   const elapsed = status?.started_at && snapshot ? (Date.parse(snapshot.time) - Date.parse(status.started_at)) / 1000 : 0
   return (
@@ -159,6 +161,9 @@ function TopBar({ title, onMenu }: { title: string; onMenu: () => void }) {
       <button type="button" className="icon-btn" onClick={toggle} aria-label={name === 'dark' ? 'Use light theme' : 'Use dark theme'}>
         {name === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
+      {required && (
+        <button type="button" className="icon-btn" onClick={() => void logout()} aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
+      )}
     </header>
   )
 }
@@ -197,10 +202,12 @@ function Shell() {
 
 export default function App() {
   return (
-    <LiveProvider>
-      <CaptureProvider>
-        <Shell />
-      </CaptureProvider>
-    </LiveProvider>
+    <AuthGate>
+      <LiveProvider>
+        <CaptureProvider>
+          <Shell />
+        </CaptureProvider>
+      </LiveProvider>
+    </AuthGate>
   )
 }

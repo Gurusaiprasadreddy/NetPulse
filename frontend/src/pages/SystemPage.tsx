@@ -14,6 +14,37 @@ const RETENTION: Record<string, string> = {
   alerts_days: 'Alerts',
 }
 
+function MessageTest() {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<Record<string, string | null> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const test = async () => {
+    setBusy(true)
+    setResult(null)
+    setError(null)
+    try {
+      setResult(await api.testNotifications())
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="border-t border-line pt-4">
+      <p>Email and Telegram</p>
+      <p className="mb-2 text-xs text-muted">Alerts reach you while the dashboard is closed. Set them up in .env.</p>
+      <button type="button" className="btn" disabled={busy} onClick={() => void test()}>{busy ? 'Sending…' : 'Send test message'}</button>
+      {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
+      {result && Object.entries(result).map(([channel, problem]) => (
+        <p key={channel} role="status" className="mt-2">
+          {channel === 'email' ? 'Email' : 'Telegram'}: {problem ? `not sent, ${problem}` : 'sent'}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 export function SystemPage() {
   const { status } = useLive()
   const { name, toggle } = useTheme()
@@ -72,6 +103,7 @@ export function SystemPage() {
               </span>
             </label>
             {blocked && <ErrorNote>The browser blocked notifications. Allow them for this site in the address bar, then try again.</ErrorNote>}
+            <MessageTest />
           </div>
         </Card>
         <Card title="About this installation">

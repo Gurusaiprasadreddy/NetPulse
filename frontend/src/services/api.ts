@@ -6,6 +6,8 @@ import type {
 // Empty by default: Vite (development) and nginx (Docker) forward /api to the backend.
 const BASE = `${(import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''}/api/v1`
 
+export const SIGNED_OUT = 'netpulse-signed-out'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -13,6 +15,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new Error('Cannot reach the NetPulse backend. Is it running?')
   }
+  // The session ended: let AuthGate show the login page
+  if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(SIGNED_OUT))
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
     throw new Error(
@@ -34,6 +38,9 @@ const send = <T>(method: string, path: string, body?: unknown) =>
   })
 
 export const api = {
+  authStatus: () => request<{ required: boolean; signed_in: boolean }>('/auth/status'),
+  login: (password: string) => send<void>('POST', '/auth/login', { password }),
+  logout: () => send<void>('POST', '/auth/logout'),
   interfaces: () => request<InterfaceList>('/capture/interfaces'),
   start: (name: string, filter: string) =>
     send<CaptureStatus>('POST', '/capture/start', { interface: name, bpf_filter: filter || null }),
@@ -51,15 +58,17 @@ export const api = {
   session: (id: string) => request<SessionDetail>(`/sessions/${id}`),
   deleteSession: (id: string) => send<void>('DELETE', `/sessions/${id}`),
   exportUrl: (id: string) => `${BASE}/sessions/${id}/export.csv`,
+  reportUrl: (id: string) => `${BASE}/sessions/${id}/report.pdf`,
   alerts: (filters: Record<string, string>) =>
     request<{ alerts: Alert[]; open_count: number }>(`/alerts?${new URLSearchParams(filters)}`),
   setAlertStatus: (id: string, status: AlertStatus) => send<Alert>('PATCH', `/alerts/${id}`, { status }),
   acknowledgeAll: () => send<{ updated: number }>('POST', '/alerts/acknowledge-all'),
   uptime: () => request<Uptime[]>('/network/uptime'),
   traceroute: (host: string) => send<Traceroute>('POST', '/network/traceroute', { host }),
-  hosts: () => request<{ total: number; hosts: Host[] }>('/analytics/hosts'),
+  hosts: () => request<{ total: number; owners_available: boolean; hosts: Host[] }>('/analytics/hosts'),
   host: (ip: string) => request<HostDetail>(`/analytics/hosts/${encodeURIComponent(ip)}`),
   modules: () => request<ModuleStatus[]>('/system/modules'),
+  testNotifications: () => send<Record<string, string | null>>('POST', '/system/notifications/test'),
   systemHealth: () => request<SystemHealth>('/health'),
   rules: () => request<DetectionRule[]>('/detection/rules'),
   mlStatus: () => request<MLStatus>('/ml/status'),
