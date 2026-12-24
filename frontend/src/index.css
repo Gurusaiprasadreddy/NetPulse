@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --page: 12 16 23;
+  --surface: 20 26 36;
+  --raised: 29 37 50;
+  --line: 42 52 67;
+  --ink: 230 234 241;
+  --muted: 151 163 180;
+  --accent: 35 112 205;
+  --link: 122 180 245;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --page: 243 245 248;
+  --surface: 255 255 255;
+  --raised: 236 240 245;
+  --line: 217 223 231;
+  --ink: 24 33 46;
+  --muted: 86 99 117;
+  --accent: 35 112 205;
+  --link: 27 100 190;
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-transparent bg-accent text-white hover:bg-[#1b64be];
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-30;
+  }
+  .field {
+    @apply rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted;
+  }
+  .link {
+    @apply text-link hover:underline;
+  }
+  .data-table {
+    @apply w-full text-left text-[13px];
+  }
+  .data-table th {
+    @apply whitespace-nowrap border-b border-line py-2 pr-4 text-xs font-medium text-muted;
+  }
+  .data-table td {
+    @apply whitespace-nowrap border-b border-line/60 py-2 pr-4 align-baseline;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .data-table tbody tr:hover td {
+    @apply bg-raised/50;
+  }
+  .data-table .num {
+    @apply text-right tabular-nums;
+  }
+  .addr {
+    @apply font-mono text-[12.5px];
+  }
+  :where(button, a, input, select, summary, [tabindex]):focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-[#338ced];
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot {
+    animation: live-pulse 2s ease-in-out infinite;
+  }
+  @keyframes live-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
