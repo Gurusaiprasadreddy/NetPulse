@@ -9,6 +9,7 @@ from app.anomaly.rules import Detection
 from app.db.models import AnomalyAlert
 from app.db.session import DatabaseManager
 from app.services.broadcast import Broadcaster
+from app.services.notify import Notifier
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +34,10 @@ def alert_to_dict(alert: AnomalyAlert) -> dict[str, Any]:
 
 
 class AlertService:
-    def __init__(self, db: DatabaseManager, broadcaster: Broadcaster) -> None:
+    def __init__(self, db: DatabaseManager, broadcaster: Broadcaster, notifier: Notifier | None = None) -> None:
         self._db = db
         self._broadcaster = broadcaster
+        self._notifier = notifier
 
     async def record(
         self,
@@ -79,4 +81,6 @@ class AlertService:
         if notify:
             for payload in payloads:
                 self._broadcaster.publish("alert", payload)
+                if self._notifier is not None:
+                    self._notifier.submit(payload)
         return payloads

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import platform
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 
 from app.anomaly.rules import describe_rules
@@ -20,7 +20,7 @@ router = APIRouter(tags=["System"])
 
 @router.get("/health")
 async def get_system_health(request: Request) -> dict[str, Any]:
-    """Return honest backend, database and feature status."""
+    """Return honest backend, database and feature status. Visitors who are not signed in only see the status."""
     settings = get_settings()
     db_manager = request.app.state.db_manager
     db_status = await db_manager.check_health()
@@ -28,6 +28,8 @@ async def get_system_health(request: Request) -> dict[str, Any]:
     monitor = request.app.state.monitor.status()
     overall_status = "ok" if db_status["status"] == "connected" else "degraded"
 
+    if not request.app.state.auth.allows(request):
+        return {"status": overall_status}
     return {
         "status": overall_status,
         "version": request.app.version,
@@ -86,6 +88,7 @@ async def modules(request: Request, monitor: MonitorDep, health: HealthDep) -> l
     analysed = f"{monitor.analytics.total_packets:,} packets this session"
     targets = health.latest
     answering = sum(1 for t in targets if t["status"] != "down")
+    notifier, ip_info = request.app.state.notifier, request.app.state.ip_info
     dashboards = request.app.state.broadcaster.subscriber_count
     if status["storage_error"]:
         storage = ("error", status["storage_error"])
@@ -107,9 +110,29 @@ async def modules(request: Request, monitor: MonitorDep, health: HealthDep) -> l
          "Switched off in .env" if not settings.health_monitor_enabled else
          f"{answering} of {len(targets)} targets answer" if targets else "First checks are running"),
         ("Database", *storage),
+        ("Alert messages", "error" if notifier.last_error else "ok" if notifier.channels else "off",
+         f"Last message failed. {notifier.last_error}" if notifier.last_error else
+         f"Sends {settings.notify_min_severity} alerts and above by {' and '.join(notifier.channels)}"
+         if notifier.channels else "Email and Telegram are not set up in .env"),
+        ("IP owner lookup", "ok" if ip_info.ready else "idle" if ip_info.loading else "off",
+         "Country and company come from a local file" if ip_info.ready else
+         "Loading the list" if ip_info.loading else
+         "Run backend/tools/download_ip_data.py to add country and company"),
+        ("Login", "ok" if request.app.state.auth.required else "off",
+         "Password required" if request.app.state.auth.required else
+         "Not needed while only this computer can connect. Set APP_PASSWORD in .env to turn it on"),
         ("Live updates", "ok" if dashboards else "idle", f"{dashboards} dashboard(s) connected"),
     ]
     return [{"name": name, "state": state, "detail": detail} for name, state, detail in rows]
+
+
+@router.post("/system/notifications/test")
+async def test_notifications(request: Request) -> dict[str, str | None]:
+    """Send a test message to every configured channel. Returns the error per channel, or null if it worked."""
+    notifier = request.app.state.notifier
+    if not notifier.channels:
+        raise HTTPException(400, "Fill in the email or Telegram settings in .env first, then restart NetPulse.")
+    return await notifier.send("NetPulse: test message", "Alerts from NetPulse will arrive here.")
 
 
 @router.get("/detection/rules")

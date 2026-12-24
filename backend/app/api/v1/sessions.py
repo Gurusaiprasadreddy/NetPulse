@@ -1,5 +1,6 @@
 """History: stored sessions and their analytics."""
 
+import asyncio
 import csv
 import io
 from typing import Any
@@ -11,6 +12,7 @@ from sqlalchemy import case, func, literal, select, union_all
 from app.api.deps import DbDep, MonitorDep
 from app.db.models import AnomalyAlert, CaptureSession, EndpointStat, TrafficMetric1m, TrafficMetric1s
 from app.services.alerts import alert_to_dict
+from app.services.report import build_report
 
 router = APIRouter(prefix="/sessions", tags=["History"])
 
@@ -151,6 +153,16 @@ async def export_csv(session_id: uuid.UUID, db: DbDep) -> Response:
     return Response(
         buffer.getvalue(), media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="netpulse-{session_id}.csv"'},
+    )
+
+
+@router.get("/{session_id}/report.pdf")
+async def export_report(session_id: uuid.UUID, db: DbDep) -> Response:
+    """Summary, charts and alerts of one session as a printable document."""
+    content = await asyncio.to_thread(build_report, await session_detail(session_id, db))
+    return Response(
+        content, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="netpulse-{session_id}.pdf"'},
     )
 
 

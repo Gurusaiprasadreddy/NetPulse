@@ -45,6 +45,7 @@ backend/data/pcaps/*.pcap
 backend/data/pcaps/*.pcapng
 backend/data/models/*.joblib
 backend/data/models/*.pkl
+backend/data/ip2asn-combined.*
 
 # IDE & OS
 .vscode/

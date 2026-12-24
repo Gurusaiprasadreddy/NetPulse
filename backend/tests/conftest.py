@@ -16,6 +16,9 @@ TEST_DB = "netpulse_test"
 
 os.environ["HEALTH_MONITOR_ENABLED"] = "false"
 os.environ["ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"
+# The developer's own .env must not lock the tests out or make them send real messages
+for name in ("APP_PASSWORD", "SMTP_HOST", "ALERT_EMAIL_TO", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    os.environ[name] = ""
 
 
 async def _ensure_test_database(url: str) -> None:

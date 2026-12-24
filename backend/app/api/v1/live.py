@@ -3,11 +3,18 @@
 from typing import Any
 
 import anyio
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 
 from app.api.deps import MonitorDep
+from app.services.ipinfo import IpInfo
 
 router = APIRouter(tags=["Live"])
+
+
+def _with_owner(host: dict[str, Any], info: IpInfo) -> dict[str, Any]:
+    """Add country and network owner. Only public addresses have one."""
+    known = info.lookup(host["ip"]) if host["scope"] == "internet" else {"country": None, "owner": None}
+    return {**host, **known}
 
 
 @router.get("/analytics/live")
@@ -17,17 +24,19 @@ async def live_snapshot(monitor: MonitorDep) -> dict[str, Any]:
 
 
 @router.get("/analytics/hosts")
-async def live_hosts(monitor: MonitorDep) -> dict[str, Any]:
+async def live_hosts(monitor: MonitorDep, request: Request) -> dict[str, Any]:
     """Every IP address seen in the running session."""
-    return monitor.analytics.hosts()
+    info: IpInfo = request.app.state.ip_info
+    found = monitor.analytics.hosts()
+    return {**found, "owners_available": info.ready, "hosts": [_with_owner(h, info) for h in found["hosts"]]}
 
 
 @router.get("/analytics/hosts/{ip}")
-async def live_host(ip: str, monitor: MonitorDep) -> dict[str, Any]:
+async def live_host(ip: str, monitor: MonitorDep, request: Request) -> dict[str, Any]:
     detail = monitor.analytics.host_detail(ip)
     if detail is None:
         raise HTTPException(404, "This address has not been seen in the current session")
-    return detail
+    return _with_owner(detail, request.app.state.ip_info)
 
 
 @router.websocket("/ws/live")

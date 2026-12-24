@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote_plus
 
 from pydantic import Field
@@ -37,6 +38,9 @@ class Settings(BaseSettings):
 
     # Browser-facing safety: hostnames this API answers to (blocks DNS-rebinding attacks)
     allowed_hosts: str = "localhost,127.0.0.1"
+    # Set a password to require a login. Needed before opening NetPulse to other computers.
+    app_password: str = ""
+    login_hours: int = Field(default=12, ge=1, le=720)
     pcap_max_mb: int = Field(default=100, ge=1)
     pcap_max_packets: int = Field(default=200_000, ge=1)
 
@@ -48,6 +52,18 @@ class Settings(BaseSettings):
     rule_dns_burst_queries: int = Field(default=100, ge=10)
     rule_spike_min_bytes_per_s: int = Field(default=1_000_000, ge=1000)
     alert_cooldown_seconds: int = Field(default=60, ge=1)
+
+    # Alerts outside the dashboard. Each channel is off until its settings are filled in.
+    notify_min_severity: Literal["low", "medium", "high", "critical"] = "medium"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_tls: bool = True
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    alert_email_to: str = ""
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
 
     # Active network-health probes. "gateway" is resolved to your router automatically.
     health_monitor_enabled: bool = True
