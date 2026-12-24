@@ -9,6 +9,10 @@ class InterfaceNotFoundError(CaptureError):
     """Raised when the requested network interface cannot be found."""
 
 
+class InterfaceNotConnectedError(CaptureError):
+    """Raised when the interface has no link, so a capture would stay empty."""
+
+
 class UnauthorizedInterfaceError(CaptureError):
     """Raised when capture is attempted on an interface outside the authorized allowlist."""
 

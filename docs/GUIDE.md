@@ -129,7 +129,8 @@ attacks. About 1 normal second in 80 still looks unusual, so an alert needs 3 un
 simulated traffic. Expect more false alarms on a real network until you have trained on varied activity.
 
 To train it, capture at least a few minutes of normal use (longer is better), open **Detection** and press **Train model**.
-Seconds close to an alert are left out, so attacks do not become "normal".
+Seconds close to an alert are left out, so attacks do not become "normal". The model learns from the interface you captured most
+and is used only there, without a filter: a model of your Wi-Fi would find everything on Loopback unusual.
 
 ### Design decisions worth explaining
 
@@ -223,7 +224,7 @@ Two real ones from this project:
 
 ## 7. Showing the project
 
-[demo.webm](demo.webm) is a 95-second recording for applications or as a backup. A three-minute live demo:
+[demo.mp4](demo.mp4) is a two-minute recording with narration for applications or as a backup. A three-minute live demo:
 
 1. Overview during live capture: "This is my own traffic, right now." (30 s)
 2. Traffic page: open a site, point at the DNS question and the handshake. (40 s)
@@ -242,6 +243,7 @@ For your resume, change it to what you can defend:
 |---|---|
 | "The database did not start" | Open Docker Desktop, wait until it says running, run `start.bat` again |
 | No interface in the list | Install Npcap from npcap.com, then restart NetPulse |
+| "Local Area Connection* 1" is listed as not connected | Normal. Windows creates these Wi-Fi Direct adapters for Mobile hotspot and similar features. They carry no traffic until you use one |
 | Capture runs but shows no packets | Choose the interface you are really using, usually Wi-Fi. Set the filter to "All traffic" |
 | Ping targets are down but the internet works | Your network blocks ping, as many campuses do. Change `HEALTH_TARGETS` in `.env` |
 | No DNS lookups appear | Your browser encrypts DNS. Turn off "secure DNS" for a test, or run `nslookup example.com` |

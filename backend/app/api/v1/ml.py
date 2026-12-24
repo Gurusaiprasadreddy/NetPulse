@@ -7,7 +7,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Row, select, update
+from sqlalchemy import Row, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.anomaly.ml import FEATURE_LABELS, MIN_TRAINING_ROWS, save_model, train_model
@@ -39,14 +39,28 @@ def _record_to_dict(r: MLModelRecord) -> dict[str, Any]:
     }
 
 
-async def _training_rows(db: AsyncSession, source: str, hours: int, columns: tuple[str, ...]) -> tuple[list[Row], int]:
+async def _main_interface(db: AsyncSession, hours: int) -> str | None:
+    """The interface with the most stored live traffic. Mixing interfaces would blur what is normal."""
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    return await db.scalar(
+        select(CaptureSession.interface_name)
+        .join(TrafficMetric1s, TrafficMetric1s.session_id == CaptureSession.id)
+        .where(CaptureSession.mode == "live", CaptureSession.bpf_filter.is_(None), TrafficMetric1s.bucket_time >= since)
+        .group_by(CaptureSession.interface_name).order_by(func.count().desc()).limit(1)
+    )
+
+
+async def _training_rows(
+    db: AsyncSession, source: str, hours: int, columns: tuple[str, ...], interface: str | None
+) -> tuple[list[Row], int]:
     """Return the normal seconds, and how many others were left out for being close to a rule alert."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     m = TrafficMetric1s
     rows = (await db.execute(
         select(m.session_id, m.bucket_time, *[getattr(m, c) for c in columns])
         .join(CaptureSession, CaptureSession.id == m.session_id)
-        .where(CaptureSession.mode == source, m.bucket_time >= since)
+        .where(CaptureSession.mode == source, CaptureSession.bpf_filter.is_(None), m.bucket_time >= since,
+               *([CaptureSession.interface_name == interface] if source == "live" else []))
         .order_by(m.bucket_time.desc()).limit(MAX_TRAINING_ROWS)
     )).all()
     alerts = await db.execute(
@@ -66,13 +80,15 @@ async def _training_rows(db: AsyncSession, source: str, hours: int, columns: tup
 async def ml_status(db: DbDep) -> dict[str, Any]:
     models = await db.scalars(select(MLModelRecord).order_by(MLModelRecord.trained_at.desc()).limit(10))
     available, excluded = {}, {}
+    interface = await _main_interface(db, DEFAULT_HOURS)
     for source in ("live", "sample"):
-        normal, excluded[source] = await _training_rows(db, source, DEFAULT_HOURS, ())
+        normal, excluded[source] = await _training_rows(db, source, DEFAULT_HOURS, (), interface)
         available[source] = len(normal)
     return {
         "models": [_record_to_dict(m) for m in models],
         "available_seconds": available,
         "excluded_seconds": excluded,
+        "live_interface": interface,
         "minimum_seconds": MIN_TRAINING_ROWS,
         "features": list(FEATURE_LABELS.values()),
     }
@@ -81,7 +97,8 @@ async def ml_status(db: DbDep) -> dict[str, Any]:
 @router.post("/train")
 async def train(body: TrainRequest, db: DbDep, monitor: MonitorDep) -> dict[str, Any]:
     """Learn what normal traffic looks like. Seconds close to a rule alert are left out."""
-    clean, excluded = await _training_rows(db, body.source, body.hours, _COLUMNS)
+    interface = await _main_interface(db, body.hours) if body.source == "live" else None
+    clean, excluded = await _training_rows(db, body.source, body.hours, _COLUMNS, interface)
     if len(clean) < MIN_TRAINING_ROWS:
         raise HTTPException(
             400,
@@ -93,7 +110,7 @@ async def train(body: TrainRequest, db: DbDep, monitor: MonitorDep) -> dict[str,
     try:
         model = await asyncio.to_thread(
             train_model, [dict(r._mapping) for r in clean], version=version, source=body.source,
-            contamination=body.contamination,
+            contamination=body.contamination, interface=interface,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc

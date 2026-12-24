@@ -3,7 +3,7 @@ import type { Alert, CaptureStatus, Snapshot } from '../types/api'
 
 export const idle: CaptureStatus = {
   running: false, mode: null, session_id: null, interface: null, bpf_filter: null, started_at: null,
-  dropped_packets: 0, storage_error: null, ml: { active: false, model: null, last_score: null },
+  dropped_packets: 0, storage_error: null, ml: { active: false, model: null, last_score: null, trained_on: null },
 }
 export const running: CaptureStatus = {
   ...idle, running: true, mode: 'sample', session_id: 's1', interface: 'Simulated office network',

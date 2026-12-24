@@ -44,7 +44,7 @@ def test_pcap_file_reading_and_error_handling(tmp_path: Path) -> None:
 
     engine = PacketCaptureEngine()
     with pytest.raises(InvalidFilterError):
-        engine.start(discover_interfaces()[0].name, bpf_filter="tcp; rm -rf /")
+        engine.start(next(i.name for i in discover_interfaces() if i.is_up), bpf_filter="tcp; rm -rf /")
 
 
 def test_live_capture_start_and_stop_on_loopback() -> None:

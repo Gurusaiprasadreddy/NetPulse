@@ -28,10 +28,14 @@ export function CaptureDialog() {
       .interfaces()
       .then((list) => {
         setOptions(list)
-        setChosen((old) => (list.interfaces.some((i) => i.name === old) ? old : (list.interfaces[0]?.name ?? '')))
+        const usable = list.interfaces.filter((i) => i.is_up)
+        setChosen((old) => (usable.some((i) => i.name === old) ? old : (usable[0]?.name ?? '')))
       })
       .catch((e: Error) => setLoadError(e.message))
   }, [dialogOpen])
+
+  const connected = options?.interfaces.filter((i) => i.is_up) ?? []
+  const disconnected = options?.interfaces.filter((i) => !i.is_up) ?? []
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -50,7 +54,7 @@ export function CaptureDialog() {
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Network interface</legend>
             <div className="max-h-64 space-y-1.5 overflow-y-auto">
-              {options?.interfaces.map((i) => (
+              {connected.map((i) => (
                 <label key={i.name} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 ${chosen === i.name ? 'border-accent bg-accent/10' : 'border-line hover:bg-raised'}`}>
                   <input type="radio" name="interface" className="mt-1" value={i.name} checked={chosen === i.name} onChange={() => setChosen(i.name)} />
                   <span className="min-w-0 text-sm">
@@ -60,8 +64,24 @@ export function CaptureDialog() {
                 </label>
               ))}
               {!options && !loadError && <p className="py-4 text-sm text-muted">Looking for interfaces…</p>}
-              {options?.interfaces.length === 0 && <p className="py-4 text-sm text-muted">No interface found. Is Npcap installed?</p>}
+              {options && connected.length === 0 && (
+                <p className="py-4 text-sm text-muted">
+                  {disconnected.length ? 'No interface is connected. Connect to Wi-Fi or plug in a cable.' : 'No interface found. Is Npcap installed?'}
+                </p>
+              )}
             </div>
+            {disconnected.length > 0 && (
+              <details className="mt-2 text-xs text-muted">
+                <summary className="cursor-pointer">{disconnected.length} not connected</summary>
+                <ul className="mt-2 space-y-1">
+                  {disconnected.map((i) => <li key={i.name}><span className="font-medium text-ink">{i.name}</span>, {i.description}</li>)}
+                </ul>
+                <p className="mt-2">
+                  No traffic passes through these, so there is nothing to capture. Windows creates “Wi-Fi Direct” adapters for
+                  features such as Mobile hotspot. They appear above once they are in use.
+                </p>
+              </details>
+            )}
           </fieldset>
           <label className="block text-sm font-medium">
             Traffic to capture

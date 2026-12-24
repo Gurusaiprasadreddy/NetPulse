@@ -123,6 +123,29 @@ def test_train_activate_and_reload_model(client: TestClient) -> None:
     client.delete(f"{API}/sessions/{session_id}")
 
 
+def test_live_model_learns_from_and_applies_to_one_interface(client: TestClient) -> None:
+    async def seed(interface: str, seconds: int, bpf_filter: str | None = None) -> uuid.UUID:
+        repo, sim = MetadataRepository(), TrafficSimulator(include_attacks=False)
+        start = datetime.now(timezone.utc) - timedelta(minutes=10)
+        packets = [p for i in range(seconds) for p in sim.next_second(start + timedelta(seconds=i))]
+        async with client.app.state.db_manager.session_factory() as db:
+            row = await repo.create_session(db, mode="live", is_sample=False, interface_name=interface, bpf_filter=bpf_filter)
+            await persist_packet_batch(db, repo, session_id=row.id, packets=packets)
+            await repo.complete_session(db, row.id)
+            return row.id
+
+    ids = [client.portal.call(seed, *args) for args in (("Main", 150), ("Other", 40), ("Main", 60, "port 53"))]
+    try:
+        assert client.get(f"{API}/ml/status").json()["live_interface"] == "Main"
+        assert client.post(f"{API}/ml/train", json={"source": "live", "hours": 1}).json()["sample_count"] <= 150
+        model = client.app.state.monitor._models["live"]
+        assert model.fits("Main", None)
+        assert not model.fits("Other", None) and not model.fits("Main", "port 53")
+    finally:
+        for session_id in ids:
+            client.delete(f"{API}/sessions/{session_id}")
+
+
 def test_other_websites_cannot_control_the_api(client: TestClient) -> None:
     evil = {"Origin": "https://evil.example"}
     assert client.post(f"{API}/capture/stop", headers=evil).status_code == 403

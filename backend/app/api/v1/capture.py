@@ -30,11 +30,11 @@ async def list_interfaces() -> dict[str, Any]:
     except CaptureError as exc:
         raise HTTPException(503, str(exc)) from exc
     usable = [i for i in found if i.ips and i.authorized]
-    # A 169.254.x.x address means the adapter is not connected to anything
-    usable.sort(key=lambda i: (i.is_loopback, all(ip.startswith(("169.254.", "fe80:")) for ip in i.ips),
+    # A 169.254.x.x address means that no router answered, so other interfaces are more useful
+    usable.sort(key=lambda i: (not i.is_up, i.is_loopback, all(ip.startswith(("169.254.", "fe80:")) for ip in i.ips),
                                "virtual" in i.description.lower(), i.name))
     return {
-        "interfaces": [i.model_dump(include={"name", "description", "ips", "is_loopback"}) for i in usable],
+        "interfaces": [i.model_dump(include={"name", "description", "ips", "is_loopback", "is_up"}) for i in usable],
         "filter_presets": BPF_PRESETS,
     }
 

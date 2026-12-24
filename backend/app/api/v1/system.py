@@ -65,12 +65,12 @@ async def modules(request: Request, monitor: MonitorDep, health: HealthDep) -> l
             found = await asyncio.to_thread(discover_interfaces, settings.authorized_interface_list)
         except CaptureError as exc:
             return "error", str(exc)
-        usable = sum(1 for i in found if i.ips and i.authorized)
+        usable = sum(1 for i in found if i.ips and i.authorized and i.is_up)
         if not usable:
-            return "error", "No usable network interface. Check that Npcap is installed."
+            return "error", "No connected network interface. Connect to a network and check that Npcap is installed."
         if status["mode"] == "live":
             return "ok", f"Capturing on {status['interface']}, {status['dropped_packets']:,} packets skipped"
-        return "idle", f"Ready, {usable} interfaces available"
+        return "idle", f"Ready, {usable} connected interfaces"
 
     async def models() -> str | None:
         if db_manager.session_factory is None:

@@ -115,6 +115,26 @@ function Idle() {
   )
 }
 
+/** A capture that stays empty usually listens in the wrong place, so say that instead of waiting forever. */
+function NoPackets({ snapshot: { time, status, totals } }: { snapshot: Snapshot }) {
+  const waited = status.started_at ? Date.parse(time) - Date.parse(status.started_at) : 0
+  const stuck = status.mode === 'live' && waited > 10_000
+  return (
+    <Card>
+      <Empty>
+        {!stuck ? 'Waiting for packets…' : totals.packets > 0 ? 'No packets in the last 60 seconds. The network is quiet or disconnected.' : (
+          <>
+            No packets on “{status.interface}” yet. Open a website to create some traffic.
+            <br />
+            Still nothing? Press Stop and choose the interface you use for the internet, usually Wi-Fi
+            {status.bpf_filter ? ', with “All traffic”' : ''}.
+          </>
+        )}
+      </Empty>
+    </Card>
+  )
+}
+
 function Live({ snapshot }: { snapshot: Snapshot }) {
   const { openAlerts } = useLive()
   const { chart } = useTheme()
@@ -136,7 +156,7 @@ function Live({ snapshot }: { snapshot: Snapshot }) {
         <Stat className="col-span-2 xl:col-span-1" label="Open alerts" icon={Bell} href="#/alerts" value={formatCount(openAlerts)}
           note={`${formatCount(totals.packets)} packets checked this session`} />
       </div>
-      {!timeline.some((p) => p.packets > 0) ? <Card><Empty>Waiting for packets…</Empty></Card> : (
+      {!timeline.some((p) => p.packets > 0) ? <NoPackets snapshot={snapshot} /> : (
         <>
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2" title="Throughput" hint="Data per second, last 60 seconds">

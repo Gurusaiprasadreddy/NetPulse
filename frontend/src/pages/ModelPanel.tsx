@@ -61,7 +61,7 @@ export function ModelPanel() {
             </button>
           </div>
           <p className="mt-3 text-sm text-muted">
-            {formatCount(available)} normal seconds from the last 72 hours, at least {minimum} needed.
+            {formatCount(available)} normal seconds{source === 'live' && data?.live_interface ? ` on ${data.live_interface}` : ''} from the last 72 hours, at least {minimum} needed.
             {data && data.excluded_seconds[source] > 0 && ` ${formatCount(data.excluded_seconds[source])} more are too close to an alert to count.`}
           </p>
           {message && <p role="status" className="mt-3 text-sm">{message}</p>}
@@ -75,6 +75,11 @@ export function ModelPanel() {
                 <div className="flex justify-between gap-3"><dt className="text-muted">Score of the last second</dt><dd className="tabular-nums">{status.ml.last_score ?? '–'}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">Meaning</dt><dd>{status.ml.last_score === null ? 'Waiting for traffic' : status.ml.last_score < 0 ? 'Unusual' : 'Normal'}</dd></div>
               </dl>
+            ) : status.ml.trained_on ? (
+              <Empty>
+                Not used for this capture. The model learned from unfiltered traffic on {status.ml.trained_on}, and normal looks
+                different elsewhere. Rules are active.
+              </Empty>
             ) : <Empty>No model trained for {status.mode === 'sample' ? 'demo traffic' : 'your network'} yet. Rules are active.</Empty>
           ) : <Empty>Start monitoring to see live scores</Empty>}
         </Card>

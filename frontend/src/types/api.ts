@@ -11,7 +11,7 @@ export interface CaptureStatus {
   started_at: string | null
   dropped_packets: number
   storage_error: string | null
-  ml: { active: boolean; model: string | null; last_score: number | null }
+  ml: { active: boolean; model: string | null; last_score: number | null; trained_on: string | null }
 }
 
 export type TimelinePoint = { t: number; packets: number; bytes_in: number; bytes_out: number } & Record<Protocol, number>
@@ -165,12 +165,14 @@ export interface MLStatus {
   }[]
   available_seconds: { live: number; sample: number }
   excluded_seconds: { live: number; sample: number }
+  /** The interface a live model learns from */
+  live_interface: string | null
   minimum_seconds: number
   features: string[]
 }
 
 export interface InterfaceList {
-  interfaces: { name: string; description: string; ips: string[]; is_loopback: boolean }[]
+  interfaces: { name: string; description: string; ips: string[]; is_loopback: boolean; is_up: boolean }[]
   filter_presets: Record<string, string>
 }
 

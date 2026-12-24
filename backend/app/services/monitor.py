@@ -98,7 +98,13 @@ class MonitorService:
     def use_model(self, model: TrainedModel) -> None:
         self._models[model.source] = model
         if self.is_running and model.source == self._source:
-            self._ml = MLDetector(model, self._settings.alert_cooldown_seconds)
+            self._ml = self._detector()
+
+    def _detector(self) -> MLDetector | None:
+        model = self._models.get(self._source)
+        if model is None or not model.fits(self.interface, self.bpf_filter):
+            return None
+        return MLDetector(model, self._settings.alert_cooldown_seconds)
 
     @property
     def is_running(self) -> bool:
@@ -137,8 +143,7 @@ class MonitorService:
     async def _begin(self, mode: str, local_ips: set[str], interface_description: str | None = None) -> None:
         self.mode, self.started_at = mode, datetime.now(timezone.utc)
         self.analytics = LiveAnalytics(local_ips)
-        model = self._models.get(self._source)
-        self._ml = MLDetector(model, self._settings.alert_cooldown_seconds) if model else None
+        self._ml = self._detector()
         if self._db.session_factory is not None:
             try:
                 async with self._db.session_factory() as db:
@@ -329,6 +334,7 @@ class MonitorService:
 
     def status(self) -> dict[str, Any]:
         stats = self._engine.stats if self._engine else {}
+        model = self._models.get(self._source)
         return {
             "running": self.is_running,
             "mode": self.mode,
@@ -342,6 +348,8 @@ class MonitorService:
                 "active": self._ml is not None,
                 "model": self._ml.model.version if self._ml else None,
                 "last_score": self._ml.last_score if self._ml else None,
+                # Set when a model exists, so the dashboard can say why it is not used here
+                "trained_on": (model.interface or "all interfaces") if model else None,
             },
         }
 

@@ -29,8 +29,9 @@ describe('capture', () => {
     fakeBackend({
       'GET /capture/interfaces': {
         interfaces: [
-          { name: 'Wi-Fi', description: 'Adapter', ips: ['10.0.0.5'], is_loopback: false },
-          { name: 'Loopback', description: 'Npcap', ips: ['127.0.0.1'], is_loopback: true },
+          { name: 'Wi-Fi', description: 'Adapter', ips: ['10.0.0.5'], is_loopback: false, is_up: true },
+          { name: 'Loopback', description: 'Npcap', ips: ['127.0.0.1'], is_loopback: true, is_up: true },
+          { name: 'Local Area Connection* 1', description: 'Wi-Fi Direct', ips: ['169.254.1.1'], is_loopback: false, is_up: false },
         ],
         filter_presets: { dns_only: 'port 53' },
       },
@@ -43,11 +44,25 @@ describe('capture', () => {
     await userEvent.click((await screen.findAllByRole('button', { name: 'Start capture' }))[0])
     const dialog = within(screen.getByRole('dialog'))
     expect(await dialog.findByRole('radio', { name: /Wi-Fi/ })).toBeChecked()
+    expect(dialog.queryByRole('radio', { name: /Local Area/ })).not.toBeInTheDocument()
+    expect(dialog.getByText('1 not connected')).toBeVisible()
     await userEvent.click(dialog.getByRole('radio', { name: /Loopback/ }))
     await userEvent.selectOptions(dialog.getByRole('combobox'), 'DNS only')
     await userEvent.click(dialog.getByRole('button', { name: 'Start capture' }))
     await waitFor(() => expect(sent).toEqual({ interface: 'Loopback', bpf_filter: 'port 53' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('gives advice when a live capture stays empty', async () => {
+    const live = { ...running, mode: 'live' as const, interface: 'Ethernet' }
+    const backend = fakeBackend({}, live)
+    open()
+    await screen.findByText('1 Mbps')
+    const empty = (time: string) => ({ ...snapshot(live), time, timeline: [], totals: { packets: 0, bytes: 0 } })
+    act(() => backend.push('snapshot', empty('2026-01-01T10:00:05Z')))
+    expect(await screen.findByText('Waiting for packets…')).toBeVisible()
+    act(() => backend.push('snapshot', empty('2026-01-01T10:00:15Z')))
+    expect(await screen.findByText(/No packets on “Ethernet” yet/)).toBeVisible()
   })
 
   it('shows why a capture could not start', async () => {

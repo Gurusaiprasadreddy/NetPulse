@@ -4,7 +4,8 @@ from ipaddress import ip_address
 
 import pytest
 
-from app.capture.exceptions import InterfaceNotFoundError, UnauthorizedInterfaceError
+from app.capture import interfaces as module
+from app.capture.exceptions import InterfaceNotConnectedError, InterfaceNotFoundError, UnauthorizedInterfaceError
 from app.capture.interfaces import discover_interfaces, select_authorized_interface
 
 
@@ -22,7 +23,7 @@ def test_discover_interfaces_returns_host_adapters() -> None:
 def test_select_authorized_interface_and_allowlist() -> None:
     """Selecting an interface respects optional allowlist and rejects unknown interfaces."""
     interfaces = discover_interfaces()
-    chosen = interfaces[0]
+    chosen = next(i for i in interfaces if i.is_loopback)
 
     selected = select_authorized_interface(chosen.name, allowlist=[chosen.name])
     assert selected.name == chosen.name
@@ -33,3 +34,12 @@ def test_select_authorized_interface_and_allowlist() -> None:
 
     with pytest.raises(InterfaceNotFoundError):
         select_authorized_interface("DefinitelyNotARealInterface_XYZ")
+
+
+def test_disconnected_interface_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows lists unused Wi-Fi Direct adapters with an address, but a capture there stays empty."""
+    loopback = next(i for i in discover_interfaces() if i.is_loopback)
+    assert loopback.is_up
+    monkeypatch.setattr(module, "_link_states", lambda: {loopback.name: False})
+    with pytest.raises(InterfaceNotConnectedError, match="not connected"):
+        select_authorized_interface(loopback.name)

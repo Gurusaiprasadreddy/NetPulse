@@ -65,6 +65,11 @@ class TrainedModel:
     sample_count: int
     contamination: float
     distance_limit: float = _MIN_DISTANCE_LIMIT  # in standard deviations
+    interface: str | None = None  # normal traffic differs per interface; None fits any
+
+    def fits(self, interface: str | None, bpf_filter: str | None) -> bool:
+        """A filter hides most traffic and another interface carries different traffic: both would look unusual."""
+        return self.source == "sample" or (not bpf_filter and self.interface in (None, interface))
 
     def score(self, row: dict[str, Any]) -> tuple[float, list[dict[str, Any]]]:
         """Return (score, top reasons). A negative score means unusual."""
@@ -85,7 +90,7 @@ class TrainedModel:
 
 
 def train_model(
-    rows: list[dict[str, Any]], *, version: str, source: str, contamination: float = 0.01
+    rows: list[dict[str, Any]], *, version: str, source: str, contamination: float = 0.01, interface: str | None = None
 ) -> TrainedModel:
     if len(rows) < MIN_TRAINING_ROWS:
         raise ValueError(
@@ -98,7 +103,7 @@ def train_model(
     # Bursty networks have wide normal swings, so the limit always stays above the largest one in the training data
     largest = float(np.abs((x - mean) / std).max())
     limit = max(_MIN_DISTANCE_LIMIT, 1.25 * largest)
-    return TrainedModel(version, source, forest, mean, std, len(rows), contamination, limit)
+    return TrainedModel(version, source, forest, mean, std, len(rows), contamination, limit, interface)
 
 
 def save_model(model: TrainedModel) -> Path:

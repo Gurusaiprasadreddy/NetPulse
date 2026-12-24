@@ -3,9 +3,11 @@
 import platform
 from typing import Any
 
+import psutil
 from pydantic import BaseModel, Field
 
 from app.capture.exceptions import (
+    InterfaceNotConnectedError,
     InterfaceNotFoundError,
     NpcapUnavailableError,
     UnauthorizedInterfaceError,
@@ -32,12 +34,12 @@ def _is_loopback(name: str, description: str, ips: list[str]) -> bool:
     return any(ip == "127.0.0.1" or ip == "::1" for ip in ips)
 
 
-def _has_active_ip(ips: list[str]) -> bool:
-    """Return True if the interface carries at least one non-APIPA IP address."""
-    for ip in ips:
-        if not ip.startswith("169.254."):
-            return True
-    return False
+def _link_states() -> dict[str, bool]:
+    """Whether the operating system reports each interface as connected."""
+    try:
+        return {name: stats.isup for name, stats in psutil.net_if_stats().items()}
+    except OSError:
+        return {}
 
 
 def _is_authorized(iface: NetworkInterfaceInfo, allowlist: list[str] | None) -> bool:
@@ -60,6 +62,8 @@ def discover_interfaces(allowlist: list[str] | None = None) -> list[NetworkInter
         raise NpcapUnavailableError(f"Scapy packet subsystem could not load: {exc}") from exc
 
     results: list[NetworkInterfaceInfo] = []
+    # An interface the system does not list is assumed to work: capture itself reports real problems
+    links = _link_states()
 
     if platform.system() == "Windows":
         try:
@@ -97,7 +101,7 @@ def discover_interfaces(allowlist: list[str] | None = None) -> list[NetworkInter
                 ips=raw_ips,
                 mac=mac,
                 is_loopback=loopback,
-                is_up=_has_active_ip(raw_ips),
+                is_up=links.get(name, True),
             )
             info.authorized = _is_authorized(info, allowlist)
             results.append(info)
@@ -117,7 +121,7 @@ def discover_interfaces(allowlist: list[str] | None = None) -> list[NetworkInter
             ips=ips,
             mac=getattr(dev, "mac", None),
             is_loopback=_is_loopback(name, description, ips),
-            is_up=_has_active_ip(ips),
+            is_up=links.get(name, True),
         )
         info.authorized = _is_authorized(info, allowlist)
         results.append(info)
@@ -144,6 +148,11 @@ def select_authorized_interface(
             if not iface.authorized:
                 raise UnauthorizedInterfaceError(
                     f"Interface '{iface.name}' is not in the authorized interface allowlist."
+                )
+            if not iface.is_up:
+                raise InterfaceNotConnectedError(
+                    f"'{iface.name}' is not connected, so there is no traffic to capture. "
+                    "Choose the interface you use for the internet, usually Wi-Fi or Ethernet."
                 )
             return iface
 
