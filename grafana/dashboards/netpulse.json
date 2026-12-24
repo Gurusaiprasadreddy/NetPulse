@@ -1,0 +1,226 @@
+{
+  "uid": "netpulse",
+  "title": "NetPulse",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "demo",
+        "label": "Demo data",
+        "type": "custom",
+        "query": "no,yes",
+        "current": {
+          "text": "no",
+          "value": "no"
+        },
+        "options": [
+          {
+            "text": "no",
+            "value": "no",
+            "selected": true
+          },
+          {
+            "text": "yes",
+            "value": "yes",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Throughput",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "netpulse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "fillOpacity": 10,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "netpulse"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT bucket_time AS time, SUM(avg_bps) AS \"Throughput\" FROM traffic_metrics_1m WHERE $__timeFilter(bucket_time) AND is_sample = ('$demo' = 'yes') GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Packets per minute by protocol",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "netpulse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "netpulse"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT bucket_time AS time, SUM(tcp_count) AS \"TCP\", SUM(udp_count) AS \"UDP\", SUM(dns_count) AS \"DNS\", SUM(icmp_count) AS \"ICMP\", SUM(other_count) AS \"Other\" FROM traffic_metrics_1m WHERE $__timeFilter(bucket_time) AND is_sample = ('$demo' = 'yes') GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Latency by target",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "netpulse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "fillOpacity": 10,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "netpulse"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT checked_at AS time, target_name AS metric, rtt_avg_ms AS \"Latency\" FROM health_checks WHERE $__timeFilter(checked_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Packet loss by target",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "netpulse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "fillOpacity": 10,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "netpulse"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT checked_at AS time, target_name AS metric, packet_loss_pct AS \"Loss\" FROM health_checks WHERE $__timeFilter(checked_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Alerts",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "netpulse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "netpulse"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT detected_at AS \"Time\", severity AS \"Severity\", summary AS \"Summary\", status AS \"Status\" FROM anomaly_alerts WHERE $__timeFilter(detected_at) AND is_sample = ('$demo' = 'yes') ORDER BY 1 DESC LIMIT 100"
+        }
+      ]
+    }
+  ]
+}
