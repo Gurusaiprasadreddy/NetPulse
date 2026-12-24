@@ -18,13 +18,24 @@ if (-not (Get-Service npcap -ErrorAction SilentlyContinue)) {
     Write-Warning 'Npcap is not installed, so live capture will not work (the demo will). Get it from https://npcap.com'
 }
 if (-not (Test-Path $python)) {
-    Write-Host 'Installing Python packages (first run only)...'
+    Write-Host 'Creating the Python environment (first run only)...'
     python -m venv "$root\backend\.venv"; Assert-LastCommand 'Python 3.11 or newer is required.'
-    & $python -m pip install -q -r "$root\backend\requirements.txt"; Assert-LastCommand 'Python packages could not be installed.'
 }
 if (-not (Test-Path "$root\frontend\node_modules")) {
     Write-Host 'Installing dashboard packages (first run only)...'
     npm --prefix "$root\frontend" ci; Assert-LastCommand 'Node.js 20 or newer is required.'
+}
+
+# Installed again whenever the list of packages changes
+$installed = "$root\backend\.venv\requirements.installed.txt"
+if (-not (Test-Path $installed) -or (Get-FileHash $installed).Hash -ne (Get-FileHash "$root\backend\requirements.txt").Hash) {
+    Write-Host 'Installing Python packages...'
+    & $python -m pip install -q -r "$root\backend\requirements.txt"; Assert-LastCommand 'Python packages could not be installed.'
+    Copy-Item "$root\backend\requirements.txt" $installed
+}
+if (-not (Test-Path "$root\backend\data\ip2asn-combined.tsv.gz")) {
+    Write-Host 'Downloading the IP owner list (11 MB, optional)...'
+    & $python "$root\backend\tools\download_ip_data.py"
 }
 
 Write-Host 'Starting the database...'
