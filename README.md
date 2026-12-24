@@ -1,4 +1,4 @@
-# NetPulse
+# NetPulse – Intelligent Network Traffic Monitoring & Anomaly Detection System
 
 NetPulse captures live network traffic, explains what is happening on the network, and raises alerts for unusual
 patterns such as port scans, floods and traffic spikes.
