@@ -7,7 +7,7 @@ patterns such as port scans, floods and traffic spikes.
 
 ![Overview page](docs/images/overview.png)
 
-**[Watch the 95-second demo](docs/demo.webm)** (simulated traffic, no sound)
+**[Watch the two-minute demo](docs/demo.mp4)** (with narration and captions)
 
 New to networking? Start with [docs/GUIDE.md](docs/GUIDE.md). It explains every concept, gives a week-by-week learning
 plan and prepares you for interview questions.
