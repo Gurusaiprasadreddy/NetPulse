@@ -56,3 +56,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # Builds the images, starts everything and waits until the simulated port scan (45 seconds in) raises its alert
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose --profile app up -d --build --wait
+      - name: The dashboard loads and the demo attack is detected
+        run: |
+          curl -sf http://localhost:8090/ | grep -q NetPulse
+          curl -sf -X POST http://localhost:8090/api/v1/capture/demo
+          for i in $(seq 30); do
+            sleep 5
+            if curl -sf "http://localhost:8090/api/v1/alerts" | grep -q '"port_scan"'; then echo "Port scan found"; exit 0; fi
+          done
+          exit 1
+      - if: failure()
+        run: docker compose --profile app logs

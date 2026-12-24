@@ -7,5 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
-RUN mkdir -p data/models
+COPY tools ./tools
+# The IP owner list is optional: without it the Hosts page only lacks countries and companies
+RUN mkdir -p data/models && (python tools/download_ip_data.py || true)
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
