@@ -108,7 +108,8 @@ def discover_interfaces(allowlist: list[str] | None = None) -> list[NetworkInter
         name = str(getattr(dev, "name", "unknown"))
         description = str(getattr(dev, "description", name))
         device_name = str(getattr(dev, "network_name", name))
-        ips = [str(ip) for ip in (getattr(dev, "ips", None) or []) if ip]
+        # Scapy groups the addresses by IP version: {4: [...], 6: [...]}
+        ips = [str(ip) for group in (getattr(dev, "ips", None) or {}).values() for ip in group if ip]
         info = NetworkInterfaceInfo(
             name=name,
             description=description,

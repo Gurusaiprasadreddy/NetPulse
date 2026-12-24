@@ -44,7 +44,7 @@ def test_pcap_file_reading_and_error_handling(tmp_path: Path) -> None:
 
     engine = PacketCaptureEngine()
     with pytest.raises(InvalidFilterError):
-        engine.start("Loopback Pseudo-Interface 1", bpf_filter="tcp; rm -rf /")
+        engine.start(discover_interfaces()[0].name, bpf_filter="tcp; rm -rf /")
 
 
 def test_live_capture_start_and_stop_on_loopback() -> None:
@@ -54,7 +54,7 @@ def test_live_capture_start_and_stop_on_loopback() -> None:
         pytest.skip("No loopback interface available on this host")
 
     engine = PacketCaptureEngine(max_queue_size=1000)
-    iface = engine.start(loopbacks[0].name, bpf_filter="udp port 54321 or tcp")
+    iface = engine.start(loopbacks[0].name, bpf_filter="udp port 54321")
     assert engine.is_running is True
     assert iface.is_loopback is True
 
@@ -71,6 +71,5 @@ def test_live_capture_start_and_stop_on_loopback() -> None:
     assert engine.is_running is False
     assert final_stats["running"] is False
     drained = engine.drain_metadata()
-    assert final_stats["captured_count"] >= 1
-    assert len(drained) >= 1
+    assert final_stats["captured_count"] == len(drained) == 5  # each packet once
     assert all(pkt.is_sample is False for pkt in drained)

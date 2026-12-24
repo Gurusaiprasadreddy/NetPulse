@@ -1,5 +1,7 @@
 """Tests for independent Windows/host network interface discovery and authorization."""
 
+from ipaddress import ip_address
+
 import pytest
 
 from app.capture.exceptions import InterfaceNotFoundError, UnauthorizedInterfaceError
@@ -11,6 +13,10 @@ def test_discover_interfaces_returns_host_adapters() -> None:
     interfaces = discover_interfaces()
     assert len(interfaces) >= 1
     assert all(iface.name and iface.description and iface.device_name for iface in interfaces)
+    for iface in interfaces:
+        for ip in iface.ips:
+            ip_address(ip.split("%")[0])  # raises if it is not an address
+    assert any(iface.is_loopback for iface in interfaces)
 
 
 def test_select_authorized_interface_and_allowlist() -> None:

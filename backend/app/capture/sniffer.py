@@ -136,6 +136,10 @@ class PacketCaptureEngine:
                 ready = threading.Event()
                 # Opening the socket here reports driver, permission and filter errors directly
                 sock = conf.L2listen(iface=iface.device_name or iface.name, filter=validated_filter)
+                if iface.is_loopback and platform.system() == "Linux":
+                    # Linux reports each loopback packet twice, leaving and arriving. Scapy skips the
+                    # leaving copy only on sockets that can also send.
+                    sock.outs = sock.ins
                 sock.recv = lambda *_args, **_kwargs: _RawFrame.read(sock)
                 self._socket = sock
                 sniffer = AsyncSniffer(
