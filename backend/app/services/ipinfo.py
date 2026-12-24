@@ -4,11 +4,11 @@ The file comes from https://iptoasn.com (public domain). Get it with tools/downl
 """
 
 from bisect import bisect_right
-import csv
 import gzip
 from ipaddress import ip_address
 import logging
 from pathlib import Path
+from socket import AF_INET6, inet_aton, inet_pton
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,8 @@ class IpInfo:
     def ready(self) -> bool:
         return bool(self._owners)
 
-    def load(self, path: Path = DATA_FILE) -> None:
+    def load(self, path: Path | None = None) -> None:
+        path = path or DATA_FILE
         if not path.exists():
             return
         self.loading = True
@@ -34,13 +35,16 @@ class IpInfo:
             tables: dict[int, tuple[list[int], list[int], list[int]]] = {4: ([], [], []), 6: ([], [], [])}
             owners: dict[tuple[str, str], int] = {}
             with gzip.open(path, "rt", encoding="utf-8", newline="") as file:
-                for start, end, asn, country, name in csv.reader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
+                for line in file:
+                    start, end, asn, country, name = line.rstrip("\r\n").split("\t")
                     if asn == "0":
                         continue
-                    first = ip_address(start)
-                    starts, ends, index = tables[first.version]
-                    starts.append(int(first))
-                    ends.append(int(ip_address(end)))
+                    # Much faster than ip_address() for the 700,000 lines
+                    v6 = ":" in start
+                    first, last = (inet_pton(AF_INET6, a) if v6 else inet_aton(a) for a in (start, end))
+                    starts, ends, index = tables[6 if v6 else 4]
+                    starts.append(int.from_bytes(first))
+                    ends.append(int.from_bytes(last))
                     index.append(owners.setdefault((country, name), len(owners)))
             self._tables, self._owners = tables, list(owners)
             logger.info("IP owner data loaded (%d networks)", len(self._owners))

@@ -10,6 +10,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
+from app.services import ipinfo
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEST_DB = "netpulse_test"
@@ -19,6 +20,7 @@ os.environ["ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"
 # The developer's own .env must not lock the tests out or make them send real messages
 for name in ("APP_PASSWORD", "SMTP_HOST", "ALERT_EMAIL_TO", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
     os.environ[name] = ""
+ipinfo.DATA_FILE = Path("not-loaded-in-tests")  # reading the full list takes seconds per test
 
 
 async def _ensure_test_database(url: str) -> None:
