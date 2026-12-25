@@ -5,14 +5,18 @@
 NetPulse captures live network traffic, explains what is happening on the network, and raises alerts for unusual
 patterns such as port scans, floods and traffic spikes.
 
-![Overview page](docs/images/overview.png)
+## Demo
 
-**[Watch the two-minute demo](docs/demo.mp4)** (with narration and captions)
+[![Animated preview of the NetPulse demo video](docs/images/demo.gif)](docs/demo.mp4)
+
+**[▶ Watch the full video](docs/demo.mp4)** (2 minutes, with narration and captions)
 
 New to networking? Start with [docs/GUIDE.md](docs/GUIDE.md). It explains every concept, gives a week-by-week learning
 plan and prepares you for interview questions.
 
 ## Features
+
+![Overview page](docs/images/overview.png)
 
 | Feature | What it does |
 |---|---|
