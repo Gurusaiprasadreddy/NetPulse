@@ -5,11 +5,17 @@
 NetPulse captures live network traffic, explains what is happening on the network, and raises alerts for unusual
 patterns such as port scans, floods and traffic spikes.
 
+**Contents:** [Demo](#demo) · [Documents](#documents) · [Features](#features) · [Technology](#technology) ·
+[Start](#start-windows) · [Results](#how-well-does-it-detect-real-attacks) · [Settings](#optional-settings) ·
+[Architecture](#architecture) · [Tests](#tests) · [Limits](#known-limits) · [Author](#author)
+
 ## Demo
 
 [![Animated preview of the NetPulse demo video](docs/images/demo.gif)](docs/demo.mp4)
 
 **[▶ Watch the full video](docs/demo.mp4)** (2 minutes, with narration and captions)
+
+## Documents
 
 New to networking? Start with [docs/GUIDE.md](docs/GUIDE.md). It explains every concept, gives a week-by-week learning
 plan and prepares you for interview questions.
@@ -39,6 +45,17 @@ plan and prepares you for interview questions.
 
 **Privacy:** only packet headers are analysed. Packet contents are never stored or shown. DNS names appear in the live
 view but are not saved. Countries and owners are looked up in a downloaded list, so no address is sent to a website.
+
+## Technology
+
+| Part | Built with |
+|---|---|
+| Packet capture | Scapy with Npcap (Windows) or libpcap (Linux) |
+| Backend | Python, FastAPI, WebSocket, SQLAlchemy, Alembic |
+| Machine learning | scikit-learn (Isolation Forest) |
+| Database | PostgreSQL 16 |
+| Dashboard | React, TypeScript, Tailwind CSS, Chart.js, D3 |
+| Running and testing | Docker Compose, pytest, Vitest, GitHub Actions |
 
 ## Start (Windows)
 
@@ -105,7 +122,8 @@ missed. The rules were improved with four days of traffic and then checked on tw
 | SYN floods (neptune) found | 1 of 2 | 2 of 2 |
 | False alarms | 39 | 0 |
 
-The SYN floods were reported as port scans, because this attack hits many ports at once.
+The SYN floods were reported as port scans, because this attack hits many ports at once. Two of the other hits may be
+coincidence: they were also reported as port scans, which is not how those attacks work.
 
 The rules find scans and floods, not break-ins. Most of the other attacks (password guessing, program exploits) are hidden in
 packet contents, which NetPulse does not read. On the four tuning days, the rules found 7 of 68 attacks with 5 false alarms.
@@ -125,7 +143,7 @@ Edit `.env`, then restart NetPulse. **System** in the dashboard shows whether ea
 | Alerts on Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | More or fewer alerts | The `RULE_...` limits |
 
-`.env.example` explains every setting. Press **Send test message** in **System** to check email and Telegram.
+The [technical documentation](docs/DOCUMENTATION.md#3-settings) explains every setting. Press **Send test message** in **System** to check email and Telegram.
 
 ## Architecture
 
@@ -157,7 +175,7 @@ flowchart LR
 | `backend/app/anomaly` | Detection rules and machine learning |
 | `backend/app/health` | Ping, traceroute, TCP and DNS probes |
 | `backend/app/services` | Session control, alerts, health loop, live broadcast |
-| `backend/app/api` | REST and WebSocket endpoints. Interactive docs at <http://127.0.0.1:8000/docs> |
+| `backend/app/api` | REST and WebSocket endpoints, listed in the [API reference](docs/DOCUMENTATION.md#7-api). Interactive docs at <http://127.0.0.1:8000/docs> |
 | `backend/tools` | Safe test-traffic generator, IP owner list download, evaluation on real attacks |
 | `frontend/src` | React dashboard (Chart.js and D3) |
 
@@ -171,7 +189,7 @@ cd ..\frontend
 npm test            # needs Node.js 22+
 ```
 
-Tests use a separate `netpulse_test` database and never touch your captures. They include real loopback capture, so they
+There are 97 backend tests and 17 dashboard tests. Backend tests use a separate `netpulse_test` database and never touch your captures. They include real loopback capture, so they
 need Npcap. GitHub runs all tests on Linux after every push, builds the Docker images and checks that the demo attack is
 detected in them.
 
@@ -183,6 +201,10 @@ detected in them.
 - Alerts are hints. Rules can be tuned in `.env`.
 - NetPulse accepts connections from this computer only. Before you open it to others, set `APP_PASSWORD` and put it behind
   HTTPS, because the password would otherwise travel unencrypted.
+
+## Author
+
+**B. Guru Sai Prasad Reddy**, B.Tech Computer Science and Engineering, Amrita Vishwa Vidyapeetham
 
 ## Licence
 
