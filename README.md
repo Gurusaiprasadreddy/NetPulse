@@ -14,6 +14,12 @@ patterns such as port scans, floods and traffic spikes.
 New to networking? Start with [docs/GUIDE.md](docs/GUIDE.md). It explains every concept, gives a week-by-week learning
 plan and prepares you for interview questions.
 
+| Document | For |
+|---|---|
+| [Beginner guide](docs/GUIDE.md) | Learning the networking ideas and presenting the project |
+| [Project report](docs/NetPulse_Project_Report.pdf) ([Word](docs/NetPulse_Project_Report.docx)) | Problem, design, implementation, tests and results |
+| [Technical documentation](docs/DOCUMENTATION.md) | Installing, configuring and changing NetPulse; database and API reference |
+
 ## Features
 
 ![Overview page](docs/images/overview.png)
